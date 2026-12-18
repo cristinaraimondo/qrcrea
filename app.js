@@ -498,7 +498,7 @@ let editingQrData = null;
 qrTypeBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
   if (
-  (btn.dataset.type === "vcard" || btn.dataset.type === "special") &&
+  ["vcard", "special", "video"].includes(btn.dataset.type) &&
   userPlan !== "premium"
 ) {
   alert("👑 Esta función es exclusiva de QRcrea PRO.");
@@ -642,7 +642,8 @@ if (selectedQrType === "special") {
 }
 
 if (archivo) {
-  if (selectedQrType === "video" && (archivo.type !== "video/mp4" || archivo.size > 20 * 1024 * 1024)) {
+  if ((selectedQrType === "video" || archivo.type.startsWith("video/") || /\.mp4$/i.test(archivo.name)) && !(await permitirVideo(user.id))) return;
+  if ((selectedQrType === "video" || archivo.type.startsWith("video/") || /\.mp4$/i.test(archivo.name)) && (archivo.type !== "video/mp4" || archivo.size > 20 * 1024 * 1024)) {
     alert("Seleccioná un video MP4 de hasta 20 MB.");
     return;
   }
@@ -1134,6 +1135,15 @@ if (hash === "#login") {
   loginCard.style.display = "block";
 }
 let userPlan = "free";
+
+async function permitirVideo(userId) {
+  const { data, error } = await supabaseClient.from("profiles").select("plan").eq("id", userId).single();
+  if (error || data?.plan !== "premium") {
+    alert("👑 Los QR para videos son exclusivos de QRcrea PRO.");
+    return false;
+  }
+  return true;
+}
 
 async function actualizarSesion() {
   
@@ -1666,6 +1676,7 @@ try {
   // EDICIÓN NORMAL DE QR
   // =====================================
 
+  editFile.accept = "image/*,audio/*,application/pdf" + (userPlan === "premium" ? ",video/mp4" : "");
   qrEditandoId = id;
   qrEditandoTipoAnterior = tipo;
   qrEditandoRutaAnterior = e.target.dataset.url;
@@ -1700,7 +1711,8 @@ saveEditBtn.addEventListener("click", async () => {
 const archivo = editFile.files[0];
 
 if (archivo) {
-  if (archivo.type.startsWith("video/") && (archivo.type !== "video/mp4" || archivo.size > 20 * 1024 * 1024)) {
+  if ((archivo.type.startsWith("video/") || /\.mp4$/i.test(archivo.name)) && !(await permitirVideo(user.id))) return;
+  if ((archivo.type.startsWith("video/") || /\.mp4$/i.test(archivo.name)) && (archivo.type !== "video/mp4" || archivo.size > 20 * 1024 * 1024)) {
     alert("Seleccioná un video MP4 de hasta 20 MB.");
     return;
   }
